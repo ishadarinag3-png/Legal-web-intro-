@@ -1,0 +1,2 @@
+import { prisma } from '@/lib/prisma';
+export default async function Trash(){const [pages,judgments]=await Promise.all([prisma.page.findMany({where:{deletedAt:{not:null}}}),prisma.judgment.findMany({where:{deletedAt:{not:null}}})]);return <div><h1 className="text-2xl font-bold">Trash</h1>{pages.map(p=><p key={p.id}>Page: {p.title}</p>)}{judgments.map(p=><p key={p.id}>Judgment: {p.caseTitle}</p>)}<p className="text-sm">Restore via POST /api/trash/restore with entity + id.</p></div>;}

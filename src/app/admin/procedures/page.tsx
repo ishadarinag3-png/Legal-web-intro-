@@ -1,0 +1,2 @@
+import { prisma } from '@/lib/prisma';
+export default async function Procedures(){const p=await prisma.procedure.findMany({where:{deletedAt:null}});return <div><h1 className="text-2xl font-bold">Court Procedures</h1><form method="post" action="/api/procedures" className="flex gap-2 mt-2"><input name="title" required placeholder="Procedure title" /><input name="category" required placeholder="Category e.g. filing-civil-suit" /><button>Create procedure</button></form>{p.map(x=><div key={x.id} className="card mt-2">{x.title} — {x.category}</div>)}</div>;}

@@ -1,0 +1,3 @@
+import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma'; import { requireRole } from '@/lib/auth'; import { LESSON_SECTIONS } from '@/lib/modules';
+// POST creates a lesson; sections must only use the 16 known keys.
+export async function POST(req: Request){ await requireRole(['SUPER_ADMIN','CONTENT_ADMIN','INSTRUCTOR']); const b=await req.json(); const sections={}; for(const k of LESSON_SECTIONS) if(b.sections?.[k]!==undefined) (sections as any)[k]=b.sections[k]; const l=await prisma.lesson.create({data:{chapterId:b.chapterId,slug:b.slug,title:b.title,sections}}); return NextResponse.json(l,{status:201}); }

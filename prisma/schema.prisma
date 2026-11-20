@@ -1,0 +1,300 @@
+// Legal Practice Academy — Prisma schema (Phase 1A)
+// PostgreSQL. No legal content is seeded; see prisma/seed.ts for the
+// structural seed only (site settings, 11 modules, 6 nav items, 1 Home page).
+generator client { provider = "prisma-client-js" }
+datasource db { provider = "postgresql"; url = env("DATABASE_URL") }
+
+enum Role { SUPER_ADMIN CONTENT_ADMIN LEGAL_EDITOR INSTRUCTOR STUDENT }
+enum PublishStatus { DRAFT PUBLISHED SCHEDULED ARCHIVED }
+enum VerificationStatus { UNREVIEWED IN_REVIEW VERIFIED OUTDATED }
+enum FileVisibility { PRIVATE PUBLIC }
+enum BlockType { HEADING PARAGRAPH IMAGE PDF TABLE VIDEO LINK BUTTON COLLAPSIBLE CARD CITATION FAQ }
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  passwordHash String
+  role         Role     @default(STUDENT)
+  totpSecret   String?  // TOTP MFA, encrypted at rest in production; null = not enrolled
+  totpEnabled  Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  sessions     Session[]
+  auditLogs    AuditLog[] @relation("AuditActor")
+  revisions    Revision[] @relation("RevisionAuthor")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique // SHA-256 of the cookie token; never store the raw token
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model SiteSetting {
+  id          String @id @default(cuid())
+  siteName    String @default("Legal Practice Academy")
+  description String @default("")
+  logoUrl     String?
+  faviconUrl  String?
+  footerText  String @default("")
+  contactEmail String?
+  contactPhone String?
+  seoTitle    String @default("Legal Practice Academy")
+  seoDescription String @default("")
+  robotsTxt   String @default("User-agent: *\nAllow: /")
+  theme       String @default("light") // light | dark | system
+  defaultLocale String @default("en") // en | pa (Punjabi, Gurmukhi) — manual translations only
+  updatedAt   DateTime @updatedAt
+}
+
+model FeatureModule {
+  id          String  @id @default(cuid())
+  key         String  @unique // courses, case-law, court-procedure, drafting-library, quizzes,
+  // legal-research, student-accounts, document-downloads, blog, announcements, subscriptions
+  displayName String
+  description String  @default("")
+  route       String
+  enabled     Boolean @default(true)
+  visible     Boolean @default(true)
+  sortOrder   Int     @default(0)
+  version     String  @default("1.0.0")
+  config      Json?   // validated configuration schema for this module
+}
+
+model NavItem {
+  id        String   @id @default(cuid())
+  label     String
+  labelPa   String?  // Punjabi (Gurmukhi) label, entered manually
+  href      String
+  parentId  String?
+  parent    NavItem? @relation("NavChildren", fields: [parentId], references: [id])
+  children  NavItem[] @relation("NavChildren")
+  sortOrder Int      @default(0)
+  visible   Boolean  @default(true)
+  roles     Role[]   @default([])
+}
+
+model Page {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  title       String
+  titlePa     String?
+  template    String        @default("standard") // standard | course-overview | lesson | case-law-analysis |
+  // court-procedure-guide | drafting-tutorial | document-library | landing
+  status      PublishStatus @default(DRAFT)
+  scheduledAt DateTime?
+  seoTitle    String?
+  seoDescription String?
+  sortOrder   Int           @default(0)
+  blocks      PageBlock[]
+  revisions   Revision[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  deletedAt   DateTime?     // soft delete / trash
+}
+
+model PageBlock {
+  id        String    @id @default(cuid())
+  pageId    String
+  page      Page      @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  type      BlockType
+  content   Json      // validated structured block data — never unsanitised executable HTML
+  sortOrder Int       @default(0)
+}
+
+// A revision snapshot is taken before every edit to a published page/lesson.
+// Restoring a revision creates a new revision of the current content first.
+model Revision {
+  id         String   @id @default(cuid())
+  pageId     String?
+  page       Page?    @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  lessonId   String?
+  lesson     Lesson?  @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  snapshot   Json
+  note       String?
+  authorId   String?
+  author     User?    @relation("RevisionAuthor", fields: [authorId], references: [id])
+  createdAt  DateTime @default(now())
+}
+
+model Course {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  title       String
+  titlePa     String?
+  description String        @default("")
+  status      PublishStatus @default(DRAFT)
+  modules     CourseModule[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  deletedAt   DateTime?
+}
+
+model CourseModule {
+  id        String   @id @default(cuid())
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title     String
+  sortOrder Int      @default(0)
+  chapters  Chapter[]
+}
+
+model Chapter {
+  id        String   @id @default(cuid())
+  moduleId  String
+  module    CourseModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  title     String
+  sortOrder Int      @default(0)
+  status    PublishStatus @default(DRAFT)
+  lessons   Lesson[]
+}
+
+model Lesson {
+  id        String   @id @default(cuid())
+  chapterId String
+  chapter   Chapter  @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  slug      String   @unique
+  title     String
+  status    PublishStatus @default(DRAFT)
+  // All 16 optional sections, stored as structured JSON (each section is
+  // rich-text JSON from the editor, or null when not used).
+  sections  Json     @default("{}")
+  sortOrder Int      @default(0)
+  author    String?
+  reviewer  String?
+  jurisdiction String?
+  lawVersion String?
+  lastReviewedAt DateTime?
+  verification VerificationStatus @default(UNREVIEWED)
+  editorialNotes String?
+  judgments LessonJudgment[]
+  revisions Revision[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+}
+
+model Topic {
+  id       String @id @default(cuid())
+  lessonId String
+  title    String
+  sortOrder Int   @default(0)
+}
+
+// Judgment — all 23 fields from the spec. Verification is NEVER set
+// automatically; only a human reviewer may set VERIFIED.
+model Judgment {
+  id                  String   @id @default(cuid())
+  caseTitle           String
+  caseNumber          String?
+  court               String?
+  bench               String?
+  judgmentDate        DateTime?
+  neutralCitation     String?
+  reportedCitations   String[]
+  jurisdiction        String?
+  subject             String?
+  applicableStatutes  String[]
+  legalIssues         String   @default("")
+  materialFacts       String   @default("")
+  arguments           String   @default("")
+  holding             String   @default("")
+  ratioDecidendi      String   @default("")
+  relevantParagraphs  String   @default("")
+  practicalApplication String  @default("")
+  subsequentTreatment String   @default("")
+  sourceUrl           String?
+  fileId              String?
+  file                FileAsset? @relation(fields: [fileId], references: [id])
+  lastVerificationDate DateTime?
+  verification        VerificationStatus @default(UNREVIEWED)
+  status              PublishStatus @default(DRAFT)
+  lessons             LessonJudgment[]
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  deletedAt           DateTime?
+}
+
+model LessonJudgment {
+  lessonId   String
+  lesson     Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  judgmentId String
+  judgment   Judgment @relation(fields: [judgmentId], references: [id], onDelete: Cascade)
+  @@id([lessonId, judgmentId])
+}
+
+model Procedure {
+  id               String   @id @default(cuid())
+  title            String
+  category         String   // filing-civil-suit, filing-criminal-application, registry-scrutiny,
+  // curing-filing-defects, summons-and-process-fees, certified-copies,
+  // case-file-inspection, court-record-management, execution-procedures
+  court            String?
+  jurisdiction     String?
+  statutoryRules   String   @default("")
+  localCourtRules  String   @default("")
+  responsibleBranch String?
+  prerequisites    String   @default("")
+  requiredDocuments String @default("")
+  steps            Json     @default("[]") // ordered step objects
+  commonObjections String   @default("")
+  feeFormRefs      String   @default("")
+  deadlines        String?
+  practicalNotes   String   @default("")
+  officialRefs     String   @default("")
+  lastCheckedAt    DateTime?
+  status           PublishStatus @default(DRAFT)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  deletedAt        DateTime?
+}
+
+model DraftingTemplate {
+  id          String   @id @default(cuid())
+  title       String
+  category    String   // civil-pleadings, criminal-applications, affidavits, petitions, replies,
+  // legal-notices, written-arguments, appeals-revisions, execution-applications, other
+  content     Json     @default("{}") // headings, numbered paragraphs, placeholders, clauses, annotations
+  fileId      String?
+  file        FileAsset? @relation(fields: [fileId], references: [id])
+  version     Int      @default(1)
+  status      PublishStatus @default(DRAFT)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+}
+
+model FileAsset {
+  id          String         @id @default(cuid())
+  filename    String
+  originalName String
+  mimeType    String
+  sizeBytes   Int
+  folder      String         @default("general")
+  description String?
+  sourceInfo  String?
+  visibility  FileVisibility @default(PRIVATE) // private-by-default; publish only when approved
+  status      PublishStatus  @default(DRAFT)
+  storageKey  String         // S3 key or local relative path under ./uploads
+  sha256      String?
+  judgments   Judgment[]
+  templates   DraftingTemplate[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  deletedAt   DateTime?
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actor     User?    @relation("AuditActor", fields: [actorId], references: [id])
+  action    String   // e.g. page.publish, judgment.create, file.upload, user.role-change
+  entity    String   // e.g. Page, Judgment
+  entityId  String?
+  changes   Json?
+  createdAt DateTime @default(now())
+}

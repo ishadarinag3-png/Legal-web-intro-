@@ -1,0 +1,6 @@
+@tailwind base; @tailwind components; @tailwind utilities;
+body { @apply bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-serif; }
+a { @apply text-accent underline-offset-2; }
+input, textarea, select { @apply border rounded px-3 py-2 w-full bg-white dark:bg-slate-900; }
+button { @apply px-3 py-2 rounded bg-accent text-white; }
+.card { @apply border rounded p-4 shadow-sm; }

@@ -1,0 +1,2 @@
+import { prisma } from '@/lib/prisma';
+export default async function Procedures(){const p=await prisma.procedure.findMany({where:{status:'PUBLISHED'}});return <div><h1 className="text-2xl font-bold">Court Procedures</h1>{p.length===0&&<p>No published procedures yet. Categories are empty until the administrator adds verified material.</p>}{p.map(x=><div key={x.id} className="card mt-2"><h2>{x.title}</h2><p>{x.court} · {x.jurisdiction}</p></div>)}</div>;}

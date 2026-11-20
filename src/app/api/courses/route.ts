@@ -1,0 +1,3 @@
+import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma'; import { requireRole } from '@/lib/auth'; import { audit } from '@/lib/audit';
+export async function POST(req: Request){ const u=await requireRole(['SUPER_ADMIN','CONTENT_ADMIN']); const f=await req.formData(); const c=await prisma.course.create({data:{slug:String(f.get('slug')),title:String(f.get('title'))}}); await audit(u.id,'course.create','Course',c.id); return NextResponse.redirect(new URL('/admin/courses', req.url)); }
+export async function GET(){ return NextResponse.json(await prisma.course.findMany({where:{status:'PUBLISHED',deletedAt:null},include:{modules:{include:{chapters:{include:{lessons:true}}}}}})); }

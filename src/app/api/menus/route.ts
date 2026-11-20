@@ -1,0 +1,3 @@
+import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma'; import { requireRole } from '@/lib/auth';
+export async function POST(req: Request){ await requireRole(['SUPER_ADMIN','CONTENT_ADMIN']); const f=await req.formData(); const href=String(f.get('href')); if(!href.startsWith('/')&&!href.startsWith('https://')) return NextResponse.json({error:'Invalid destination'},{status:400}); const n=await prisma.navItem.create({data:{label:String(f.get('label')),href}}); return NextResponse.redirect(new URL('/admin/menus', req.url)); }
+export async function GET(){ return NextResponse.json(await prisma.navItem.findMany({orderBy:{sortOrder:'asc'}})); }

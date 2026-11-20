@@ -1,0 +1,3 @@
+import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma'; import { requireRole } from '@/lib/auth';
+export async function GET(){ return NextResponse.json(await prisma.siteSetting.findFirst()); }
+export async function PATCH(req: Request){ await requireRole(['SUPER_ADMIN']); const b=await req.json(); return NextResponse.json(await prisma.siteSetting.update({where:{id:'site'},data:{...(b.siteName?{siteName:b.siteName}:{}),...(b.description!==undefined?{description:b.description}:{}),...(b.seoTitle?{seoTitle:b.seoTitle}:{}),...(b.seoDescription!==undefined?{seoDescription:b.seoDescription}:{})}})); }

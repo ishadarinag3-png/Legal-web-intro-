@@ -1,0 +1,2 @@
+import { prisma } from '@/lib/prisma';
+export default async function Menus(){const n=await prisma.navItem.findMany({orderBy:{sortOrder:'asc'}});return <div><h1 className="text-2xl font-bold">Menu, Header & Footer</h1><form method="post" action="/api/menus" className="flex gap-2 mt-2"><input name="label" required placeholder="Label" /><input name="href" required placeholder="/destination" /><button>Add nav item</button></form>{n.map(x=><div key={x.id} className="card mt-2">{x.label} → {x.href}</div>)}</div>;}
