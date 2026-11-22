@@ -1,6 +1,13 @@
-// Legal Practice Academy — Prisma schema (Phase 1A)
+// Legal Practice Academy — Prisma schema (Phase 1B + 1C)
 // PostgreSQL. No legal content is seeded; see prisma/seed.ts for the
 // structural seed only (site settings, 11 modules, 6 nav items, 1 Home page).
+// Phase 1B adds ProcedureJudgment and DraftJudgment join tables (two-way
+// judgment links from one record), scheduledAt on every content type, and
+// sign-in lockout fields on User. Phase 1C adds draft/published page
+// separation (publishedSnapshot), CourseModule.status, NavSnapshot menu
+// snapshots, FileLink/FileRevision, and stored Backup records. The
+// migrations in prisma/migrations/ are hand-written equivalents;
+// run `prisma migrate dev` to generate the authoritative migrations.
 generator client { provider = "prisma-client-js" }
 datasource db { provider = "postgresql"; url = env("DATABASE_URL") }
 
@@ -18,6 +25,8 @@ model User {
   role         Role     @default(STUDENT)
   totpSecret   String?  // TOTP MFA, encrypted at rest in production; null = not enrolled
   totpEnabled  Boolean  @default(false)
+  failedAttempts Int    @default(0) // consecutive failed sign-ins; 5 locks the account (see src/lib/auth.ts)
+  lockedUntil  DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   sessions     Session[]
@@ -78,6 +87,16 @@ model NavItem {
   roles     Role[]   @default([])
 }
 
+// Phase 1C — automatic menu snapshot, taken before every menu change so
+// any previous arrangement can be restored from the dashboard.
+model NavSnapshot {
+  id        String   @id @default(cuid())
+  items     Json     // full nav-item list at snapshot time
+  note      String?
+  authorId  String?
+  createdAt DateTime @default(now())
+}
+
 model Page {
   id          String        @id @default(cuid())
   slug        String        @unique
@@ -90,6 +109,14 @@ model Page {
   seoTitle    String?
   seoDescription String?
   sortOrder   Int           @default(0)
+  // Phase 1C — draft/published separation. `blocks` is the draft the
+  // builder edits; `publishedSnapshot` is what the public site serves.
+  // Saving edits never touches the published version; Publish copies the
+  // draft into the snapshot. Pages published before 1C have no snapshot
+  // and fall back to `blocks` (see src/app/page.tsx).
+  publishedTitle String?
+  publishedSnapshot Json?
+  hasUnpublishedEdits Boolean @default(false)
   blocks      PageBlock[]
   revisions   Revision[]
   createdAt   DateTime      @default(now())
@@ -114,6 +141,10 @@ model Revision {
   page       Page?    @relation(fields: [pageId], references: [id], onDelete: Cascade)
   lessonId   String?
   lesson     Lesson?  @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  // Phase 1B: drafting-template version history — a snapshot is taken before
+  // every edit, so editing a template creates v2 with a v1 history entry.
+  draftingTemplateId String?
+  draftingTemplate DraftingTemplate? @relation(fields: [draftingTemplateId], references: [id], onDelete: Cascade)
   snapshot   Json
   note       String?
   authorId   String?
@@ -128,6 +159,7 @@ model Course {
   titlePa     String?
   description String        @default("")
   status      PublishStatus @default(DRAFT)
+  scheduledAt DateTime?
   modules     CourseModule[]
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
@@ -140,6 +172,10 @@ model CourseModule {
   course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
   title     String
   sortOrder Int      @default(0)
+  // Phase 1C: modules now have a status, so draft-privacy in the course
+  // preview and public listings is enforced at module level too (in 1B it
+  // was chapter-level only — see README Known limitations, now fixed).
+  status    PublishStatus @default(DRAFT)
   chapters  Chapter[]
 }
 
@@ -171,6 +207,7 @@ model Lesson {
   lastReviewedAt DateTime?
   verification VerificationStatus @default(UNREVIEWED)
   editorialNotes String?
+  scheduledAt DateTime?
   judgments LessonJudgment[]
   revisions Revision[]
   createdAt DateTime @default(now())
@@ -213,7 +250,10 @@ model Judgment {
   lastVerificationDate DateTime?
   verification        VerificationStatus @default(UNREVIEWED)
   status              PublishStatus @default(DRAFT)
+  scheduledAt         DateTime?
   lessons             LessonJudgment[]
+  procedures          ProcedureJudgment[]
+  templates           DraftJudgment[]
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
   deletedAt           DateTime?
@@ -225,6 +265,25 @@ model LessonJudgment {
   judgmentId String
   judgment   Judgment @relation(fields: [judgmentId], references: [id], onDelete: Cascade)
   @@id([lessonId, judgmentId])
+}
+
+// Phase 1B — two-way judgment links from ONE judgment record, no duplicates.
+// The composite primary key makes a duplicate link impossible at the DB level;
+// the API also dedupes ids before writing (see src/lib/links.ts).
+model ProcedureJudgment {
+  procedureId String
+  procedure   Procedure @relation(fields: [procedureId], references: [id], onDelete: Cascade)
+  judgmentId  String
+  judgment    Judgment  @relation(fields: [judgmentId], references: [id], onDelete: Cascade)
+  @@id([procedureId, judgmentId])
+}
+
+model DraftJudgment {
+  draftId    String // drafting template id (hosted app calls these "drafts")
+  template   DraftingTemplate @relation(fields: [draftId], references: [id], onDelete: Cascade)
+  judgmentId String
+  judgment   Judgment @relation(fields: [judgmentId], references: [id], onDelete: Cascade)
+  @@id([draftId, judgmentId])
 }
 
 model Procedure {
@@ -248,6 +307,8 @@ model Procedure {
   officialRefs     String   @default("")
   lastCheckedAt    DateTime?
   status           PublishStatus @default(DRAFT)
+  scheduledAt      DateTime?
+  judgments        ProcedureJudgment[]
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
   deletedAt        DateTime?
@@ -263,6 +324,9 @@ model DraftingTemplate {
   file        FileAsset? @relation(fields: [fileId], references: [id])
   version     Int      @default(1)
   status      PublishStatus @default(DRAFT)
+  scheduledAt DateTime?
+  judgments   DraftJudgment[]
+  revisions   Revision[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   deletedAt   DateTime?
@@ -283,9 +347,54 @@ model FileAsset {
   sha256      String?
   judgments   Judgment[]
   templates   DraftingTemplate[]
+  links       FileLink[]
+  revisions   FileRevision[]
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
   deletedAt   DateTime?
+}
+
+// Phase 1C — a file linked to content. Unlinking deletes only this row;
+// the file and any other links to it are untouched, so shared assets are
+// never deleted by accident.
+model FileLink {
+  id        String   @id @default(cuid())
+  fileId    String
+  file      FileAsset @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  entity    String   // lesson | judgment | procedure | template | page
+  entityId  String
+  createdAt DateTime @default(now())
+  @@unique([fileId, entity, entityId])
+}
+
+// Phase 1C — previous version of a replaced file. Replacing a file writes
+// a FileRevision for the old storageKey/size first, so the history survives.
+model FileRevision {
+  id         String   @id @default(cuid())
+  fileId     String
+  file       FileAsset @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  storageKey String
+  sizeBytes  Int
+  sha256     String?
+  note       String?
+  createdAt  DateTime @default(now())
+}
+
+// Phase 1C — a stored full-JSON backup. `payload` is metadata and
+// references ONLY — it does not contain file bytes. Restoring from it is
+// therefore PARTIAL by design: attachments come back unattached, links are
+// re-established only for records that already exist with matching IDs,
+// and a restored item can come back with a new ID (see src/lib/backup.ts
+// and README Known limitations). Never claim a full restore.
+model Backup {
+  id          String   @id @default(cuid())
+  name        String
+  version     String   @default("1.2.0")
+  recordCount Int      @default(0)
+  sizeBytes   Int      @default(0)
+  payload     Json
+  createdById String?
+  createdAt   DateTime @default(now())
 }
 
 model AuditLog {

@@ -1,2 +1,14 @@
-import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma';
-export async function GET(req: Request){ const q=new URL(req.url).searchParams.get('q')||''; if(!q) return NextResponse.json({courses:[],judgments:[],procedures:[],templates:[]}); const [courses,judgments,procedures,templates]=await Promise.all([prisma.course.findMany({where:{title:{contains:q,mode:'insensitive'}}}),prisma.judgment.findMany({where:{caseTitle:{contains:q,mode:'insensitive'}}}),prisma.procedure.findMany({where:{title:{contains:q,mode:'insensitive'}}}),prisma.draftingTemplate.findMany({where:{title:{contains:q,mode:'insensitive'}}})]); return NextResponse.json({courses,judgments,procedures,templates}); }
+import { NextResponse } from 'next/server'; import { searchAcademy, loadSearchIndex } from '@/lib/search';
+// GET /api/search?q=… — unified results with relationship context in both
+// directions (which course/lesson a judgment belongs to, which judgments
+// support a procedure, …) and an href that opens the right page.
+// Public search (default) only matches PUBLISHED rows; ?public=0 is
+// admin-only and also matches drafts.
+export async function GET(req: Request) {
+  const params = new URL(req.url).searchParams;
+  const q = params.get('q') || '';
+  if (!q) return NextResponse.json({ results: [] });
+  const publicOnly = params.get('public') !== '0';
+  const results = searchAcademy(await loadSearchIndex(), q, publicOnly);
+  return NextResponse.json({ results });
+}
