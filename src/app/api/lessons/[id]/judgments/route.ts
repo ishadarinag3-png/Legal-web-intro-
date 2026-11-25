@@ -1,8 +1,12 @@
-import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma'; import { requireRole } from '@/lib/auth'; import { dedupeIds } from '@/lib/links';
+import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma'; import { requireRole, currentUser } from '@/lib/auth'; import { dedupeIds } from '@/lib/links';
 // Link ONE judgment to MANY lessons without duplicating the judgment record.
 // POST links (idempotent: linking twice stores one link); DELETE unlinks.
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  // Phase 1D — a draft lesson's judgment links are admin data.
+  const lesson = await prisma.lesson.findUnique({ where: { id }, select: { status: true, deletedAt: true } });
+  if (!lesson || lesson.deletedAt) return NextResponse.json({ error: 'Lesson not found' }, { status: 404 });
+  if (lesson.status !== 'PUBLISHED') { const u = await currentUser(); if (!u || !['SUPER_ADMIN', 'CONTENT_ADMIN', 'LEGAL_EDITOR', 'INSTRUCTOR'].includes(u.role)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
   const links = await prisma.lessonJudgment.findMany({ where: { lessonId: id } });
   return NextResponse.json({ lessonId: id, judgmentIds: dedupeIds(links.map((x) => x.judgmentId)) });
 }

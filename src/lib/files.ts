@@ -18,3 +18,26 @@ export function validateUpload(buf: Buffer, declared: string) {
   if (!sniffed || !ALLOWED_MIME.includes(sniffed)) return 'File type not allowed (checked by content, not extension).';
   return null;
 }
+
+// Phase 1D — server-side private-file enforcement (pure functions, so the
+// rules are unit-testable and shared by every route that touches files).
+// A caller without a valid admin session may NEVER list a private file or
+// receive a download link for one. Admins see everything; everyone else
+// sees PUBLIC files only, and only PUBLIC files carry a download URL.
+// The internal storageKey is never exposed to any caller.
+export type FileAccessRow = { id: string; visibility: string; storageKey: string; originalName: string; mimeType?: string; sizeBytes?: number };
+export function canListFile(visibility: string, isAdmin: boolean): boolean {
+  return isAdmin || visibility === 'PUBLIC';
+}
+export function canDownloadFile(visibility: string, isAdmin: boolean): boolean {
+  return isAdmin || visibility === 'PUBLIC';
+}
+export function fileDownloadUrl(id: string): string { return `/api/files/${id}`; }
+// Strip a file row for a caller: private files vanish entirely for
+// non-admins, and no row ever carries its storageKey. Returns null when
+// the caller may not see the file at all.
+export function publicFileView<T extends FileAccessRow>(row: T, isAdmin: boolean): (Omit<T, 'storageKey'> & { downloadUrl: string | null }) | null {
+  if (!canListFile(row.visibility, isAdmin)) return null;
+  const { storageKey: _storageKey, ...rest } = row;
+  return { ...rest, downloadUrl: canDownloadFile(row.visibility, isAdmin) ? fileDownloadUrl(row.id) : null };
+}

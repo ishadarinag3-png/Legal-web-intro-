@@ -10,3 +10,9 @@ uploads/
 .DS_Store
 coverage/
 .prisma/
+backups/
+*.db
+*.sqlite
+*.sqlite3
+.vercel/
+*.backup

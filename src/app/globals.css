@@ -2,5 +2,18 @@
 body { @apply bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-serif; }
 a { @apply text-accent underline-offset-2; }
 input, textarea, select { @apply border rounded px-3 py-2 w-full bg-white dark:bg-slate-900; }
+/* Phase 1D — accessibility. The accent button colour (#1e4d6b) with white
+   text is 9.02:1 contrast (WCAG AAA for normal text). The amber warning
+   boxes (bg-amber-100 / text-amber-900) are 8.15:1. What was missing was
+   a visible keyboard-focus indicator, so every focusable element now
+   gets a thick, high-contrast outline that is never removed. */
 button { @apply px-3 py-2 rounded bg-accent text-white; }
+button:hover { @apply bg-slate-800 dark:bg-slate-200 dark:text-slate-900; }
+button:disabled { @apply opacity-50 cursor-not-allowed; }
+:focus-visible { outline: 3px solid #1e4d6b; outline-offset: 2px; border-radius: 2px; }
+.dark :focus-visible { outline-color: #7fb3d5; }
+a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible { outline: 3px solid #1e4d6b; outline-offset: 2px; }
+/* Skip link: hidden until keyboard focus, then visible at the top. */
+.skip-link { position: absolute; left: -9999px; top: 0; background: #1e4d6b; color: #fff; padding: 0.5rem 1rem; z-index: 100; }
+.skip-link:focus { left: 0.5rem; top: 0.5rem; }
 .card { @apply border rounded p-4 shadow-sm; }

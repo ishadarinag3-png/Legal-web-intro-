@@ -1,10 +1,15 @@
-import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma'; import { requireRole } from '@/lib/auth'; import { LESSON_SECTIONS } from '@/lib/modules'; import { dedupeIds } from '@/lib/links';
-// GET lists lessons with their linked judgment ids. ?chapterId= filters;
-// ?public=1 returns published lessons only (public listings).
+import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma'; import { requireRole, currentUser } from '@/lib/auth'; import { LESSON_SECTIONS } from '@/lib/modules'; import { dedupeIds } from '@/lib/links';
+// GET lists lessons with their linked judgment ids. ?chapterId= filters.
+// Phase 1D — this endpoint used to return ALL lessons, drafts included,
+// to any caller. Now it is public-only by default: ?all=1 is admin-only
+// and returns drafts too; everyone else sees PUBLISHED lessons only.
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
+  if (q.get('all') === '1') await requireRole(['SUPER_ADMIN', 'CONTENT_ADMIN', 'LEGAL_EDITOR', 'INSTRUCTOR']);
+  const u = await currentUser();
+  const isAdmin = !!u && ['SUPER_ADMIN', 'CONTENT_ADMIN', 'LEGAL_EDITOR', 'INSTRUCTOR'].includes(u.role);
   const lessons = await prisma.lesson.findMany({
-    where: { deletedAt: null, ...(q.get('chapterId') ? { chapterId: q.get('chapterId')! } : {}), ...(q.get('public') === '1' ? { status: 'PUBLISHED' } : {}) },
+    where: { deletedAt: null, ...(q.get('chapterId') ? { chapterId: q.get('chapterId')! } : {}), ...(isAdmin ? {} : { status: 'PUBLISHED' }) },
     orderBy: { sortOrder: 'asc' },
     include: { judgments: { select: { judgmentId: true } } },
   });

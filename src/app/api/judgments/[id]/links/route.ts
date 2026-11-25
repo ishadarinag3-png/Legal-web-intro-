@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma'; import { requireRole } from '@/lib/auth'; import { dedupeIds } from '@/lib/links';
+import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma'; import { requireRole, currentUser } from '@/lib/auth'; import { dedupeIds } from '@/lib/links';
 // Phase 1B — one endpoint for a judgment's links in both directions.
 // GET returns { lessonIds, procedureIds, draftIds } for the judgment.
 // POST { owner: 'lesson' | 'procedure' | 'draft', ownerId, linked: true|false }
@@ -7,6 +7,8 @@ import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const j = await prisma.judgment.findUnique({ where: { id }, include: { lessons: { select: { lessonId: true } }, procedures: { select: { procedureId: true } }, templates: { select: { draftId: true } } } });
+  // Phase 1D — a draft judgment's link graph is admin data.
+  if (j && j.status !== 'PUBLISHED') { const u = await currentUser(); if (!u || !['SUPER_ADMIN', 'CONTENT_ADMIN', 'LEGAL_EDITOR'].includes(u.role)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
   if (!j) return NextResponse.json({ error: 'Judgment not found' }, { status: 404 });
   return NextResponse.json({ judgmentId: id, lessonIds: dedupeIds(j.lessons.map((x) => x.lessonId)), procedureIds: dedupeIds(j.procedures.map((x) => x.procedureId)), draftIds: dedupeIds(j.templates.map((x) => x.draftId)) });
 }
