@@ -7,7 +7,7 @@ import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma
 // call this endpoint with the assembled file — the revision is recorded
 // here, in the single place that changes a file's bytes.)
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const u = await requireRole(['SUPER_ADMIN', 'CONTENT_ADMIN']);
+  const u = await requireRole(['OWNER', 'EDITOR']);
   const { id } = await params;
   const old = await prisma.fileAsset.findUnique({ where: { id } });
   if (!old || old.deletedAt) return NextResponse.json({ error: 'File not found' }, { status: 404 });

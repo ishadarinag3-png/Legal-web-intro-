@@ -1,3 +1,41 @@
+## 1.5.0 — 2026-11-26 — Stage 2: Owner Dashboard
+
+- Sign-in moved to the maintained Auth.js library (next-auth v5,
+  Credentials provider, JWT sessions): passwords still verified with
+  bcryptjs against the existing hashes (no password reset needed),
+  TOTP stays a second step after the password check, 12-hour sessions,
+  lockout after 5 failed sign-ins. Hand-rolled session tokens are gone;
+  the legacy `Session` table is retained, not deleted. New dependency:
+  `next-auth@^5.0.0-beta.25`; new `AUTH_SECRET` in `.env.example`.
+  Sign-in, dashboard gate and Learner redirect enforced by Auth.js
+  middleware (`src/middleware.ts`) plus the admin layout.
+- Roles renamed: SUPER_ADMIN -> OWNER, CONTENT_ADMIN -> EDITOR,
+  STUDENT -> LEARNER (LEGAL_EDITOR and INSTRUCTOR unchanged). Migration
+  `prisma/migrations/20261126000000_stage_2/` migrates existing User
+  roles and NavItem role arrays in place and adds the website-settings
+  columns; no data is deleted. Legacy role names are still accepted
+  (normalized) by `src/lib/roles.ts`.
+- Website settings: SiteSetting gains `primaryColor`, `accentColor`,
+  `homepageTitle`, `homepageText`. Owner-only Settings form
+  (`src/components/SettingsForm.tsx`, PATCH `/api/settings` enforces
+  Owner server-side, hex colours validated). The public layout and
+  home page read settings from the database on every request
+  (`force-dynamic`), so a saved homepage change survives a refresh.
+- Users & roles: `GET /api/users` and `POST /api/users/[id]/role`
+  (Owner-only, server-side; refuses non-Owners, invalid roles, changing
+  your own role, and demoting the last Owner) and `/admin/users`.
+- Pages: draft preview and publish flow unchanged; new Owner-only
+  `POST /api/pages/[id]/restore-published` restores an earlier
+  published version straight to the live snapshot, snapshotting the
+  current live version first. Wired into `/admin/pages` (Earlier
+  versions, Owner only).
+- Docs: new `docs/OWNER_DASHBOARD.md` (admin URL, first sign-in, roles,
+  homepage walkthrough). `AUTH_SECRET` added to `.env.example`.
+- Not re-tested in this build: Auth.js sign-in / TOTP / middleware
+  end-to-end against a live database and browser (no database was
+  available; `npm install` / typecheck / tests / build could not run in
+  the build sandbox — npm registry unreachable). Run them after cloning.
+
 # Changelog — Legal Practice Academy
 
 All notable changes to this codebase, newest first. The hosted application

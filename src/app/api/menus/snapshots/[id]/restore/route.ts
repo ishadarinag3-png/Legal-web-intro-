@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma
 // Items are recreated in two passes (parents first, then parent links),
 // because the snapshot's old ids no longer exist after the menu is cleared.
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const u = await requireRole(['SUPER_ADMIN', 'CONTENT_ADMIN']);
+  const u = await requireRole(['OWNER', 'EDITOR']);
   const { id } = await params;
   const snap = await prisma.navSnapshot.findUnique({ where: { id } });
   if (!snap) return NextResponse.json({ error: 'Snapshot not found' }, { status: 404 });

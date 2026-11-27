@@ -8,12 +8,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   const j = await prisma.judgment.findUnique({ where: { id }, include: { lessons: { select: { lessonId: true } }, procedures: { select: { procedureId: true } }, templates: { select: { draftId: true } } } });
   // Phase 1D — a draft judgment's link graph is admin data.
-  if (j && j.status !== 'PUBLISHED') { const u = await currentUser(); if (!u || !['SUPER_ADMIN', 'CONTENT_ADMIN', 'LEGAL_EDITOR'].includes(u.role)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
+  if (j && j.status !== 'PUBLISHED') { const u = await currentUser(); if (!u || !['OWNER', 'EDITOR', 'LEGAL_EDITOR'].includes(u.role)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
   if (!j) return NextResponse.json({ error: 'Judgment not found' }, { status: 404 });
   return NextResponse.json({ judgmentId: id, lessonIds: dedupeIds(j.lessons.map((x) => x.lessonId)), procedureIds: dedupeIds(j.procedures.map((x) => x.procedureId)), draftIds: dedupeIds(j.templates.map((x) => x.draftId)) });
 }
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  await requireRole(['SUPER_ADMIN', 'CONTENT_ADMIN']);
+  await requireRole(['OWNER', 'EDITOR']);
   const { id } = await params;
   const b = await req.json();
   const owner = String(b.owner);

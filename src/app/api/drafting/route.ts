@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma'; import { requireRole, currentUser } from '@/lib/auth'; import { dedupeIds } from '@/lib/links';
 export async function POST(req: Request) {
-  await requireRole(['SUPER_ADMIN', 'CONTENT_ADMIN']);
+  await requireRole(['OWNER', 'EDITOR']);
   const f = await req.formData();
   const t = await prisma.draftingTemplate.create({ data: { title: String(f.get('title')), category: String(f.get('category')) } });
   return NextResponse.redirect(new URL('/admin/drafting', req.url));
@@ -12,7 +12,7 @@ export async function GET() {
   // for a signed-in admin. Public callers get the published template with
   // no revision history attached.
   const u = await currentUser();
-  const isAdmin = !!u && ['SUPER_ADMIN', 'CONTENT_ADMIN', 'LEGAL_EDITOR'].includes(u.role);
+  const isAdmin = !!u && ['OWNER', 'EDITOR', 'LEGAL_EDITOR'].includes(u.role);
   const rows = await prisma.draftingTemplate.findMany({
     where: { status: 'PUBLISHED', deletedAt: null },
     include: { judgments: { select: { judgmentId: true } }, revisions: isAdmin ? { orderBy: { createdAt: 'desc' } } : false },

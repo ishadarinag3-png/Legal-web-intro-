@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma
 // template creates v2 with a v1 history entry. Judgment links are replaced
 // (deduplicated) when judgmentIds is passed.
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const u = await requireRole(['SUPER_ADMIN', 'CONTENT_ADMIN']);
+  const u = await requireRole(['OWNER', 'EDITOR']);
   const { id } = await params;
   const b = await req.json();
   const old = await prisma.draftingTemplate.findUnique({ where: { id } });

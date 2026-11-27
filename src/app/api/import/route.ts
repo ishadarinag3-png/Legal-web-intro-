@@ -8,7 +8,7 @@ import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma
 // as DRAFT; records whose id/slug already exists are skipped as duplicates
 // and nothing already in the database is overwritten.
 export async function POST(req: Request) {
-  const u = await requireRole(['SUPER_ADMIN', 'CONTENT_ADMIN']);
+  const u = await requireRole(['OWNER', 'EDITOR']);
   const b = await req.json().catch(() => null);
   const data = b?.data ?? b;
   const result = validateImportFile(data);

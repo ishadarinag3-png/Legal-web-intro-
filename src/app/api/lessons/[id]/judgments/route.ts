@@ -6,12 +6,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   // Phase 1D — a draft lesson's judgment links are admin data.
   const lesson = await prisma.lesson.findUnique({ where: { id }, select: { status: true, deletedAt: true } });
   if (!lesson || lesson.deletedAt) return NextResponse.json({ error: 'Lesson not found' }, { status: 404 });
-  if (lesson.status !== 'PUBLISHED') { const u = await currentUser(); if (!u || !['SUPER_ADMIN', 'CONTENT_ADMIN', 'LEGAL_EDITOR', 'INSTRUCTOR'].includes(u.role)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
+  if (lesson.status !== 'PUBLISHED') { const u = await currentUser(); if (!u || !['OWNER', 'EDITOR', 'LEGAL_EDITOR', 'INSTRUCTOR'].includes(u.role)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 }); }
   const links = await prisma.lessonJudgment.findMany({ where: { lessonId: id } });
   return NextResponse.json({ lessonId: id, judgmentIds: dedupeIds(links.map((x) => x.judgmentId)) });
 }
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  await requireRole(['SUPER_ADMIN', 'CONTENT_ADMIN']);
+  await requireRole(['OWNER', 'EDITOR']);
   const { id } = await params;
   const b = await req.json();
   const judgment = await prisma.judgment.findUnique({ where: { id: String(b.judgmentId) } });
@@ -21,7 +21,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   return NextResponse.json({ ok: true }, { status: 201 });
 }
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  await requireRole(['SUPER_ADMIN', 'CONTENT_ADMIN']);
+  await requireRole(['OWNER', 'EDITOR']);
   const { id } = await params;
   const b = await req.json();
   await prisma.lessonJudgment.deleteMany({ where: { lessonId: id, judgmentId: String(b.judgmentId) } });

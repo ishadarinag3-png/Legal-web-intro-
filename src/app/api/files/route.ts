@@ -8,7 +8,7 @@ import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma
 // downloadUrl. The internal storageKey is never returned to anyone.
 export async function GET() {
   const u = await currentUser();
-  const isAdmin = !!u && ['SUPER_ADMIN', 'CONTENT_ADMIN'].includes(u.role);
+  const isAdmin = !!u && ['OWNER', 'EDITOR'].includes(u.role);
   const rows = await prisma.fileAsset.findMany({
     where: { deletedAt: null, ...(isAdmin ? {} : { visibility: 'PUBLIC' }) },
     orderBy: { createdAt: 'desc' },

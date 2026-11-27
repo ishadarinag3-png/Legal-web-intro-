@@ -5,9 +5,9 @@ import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma
 // and returns drafts too; everyone else sees PUBLISHED lessons only.
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
-  if (q.get('all') === '1') await requireRole(['SUPER_ADMIN', 'CONTENT_ADMIN', 'LEGAL_EDITOR', 'INSTRUCTOR']);
+  if (q.get('all') === '1') await requireRole(['OWNER', 'EDITOR', 'LEGAL_EDITOR', 'INSTRUCTOR']);
   const u = await currentUser();
-  const isAdmin = !!u && ['SUPER_ADMIN', 'CONTENT_ADMIN', 'LEGAL_EDITOR', 'INSTRUCTOR'].includes(u.role);
+  const isAdmin = !!u && ['OWNER', 'EDITOR', 'LEGAL_EDITOR', 'INSTRUCTOR'].includes(u.role);
   const lessons = await prisma.lesson.findMany({
     where: { deletedAt: null, ...(q.get('chapterId') ? { chapterId: q.get('chapterId')! } : {}), ...(isAdmin ? {} : { status: 'PUBLISHED' }) },
     orderBy: { sortOrder: 'asc' },
@@ -18,7 +18,7 @@ export async function GET(req: Request) {
 // POST creates a lesson; sections must only use the 16 known keys, and
 // judgmentIds are deduplicated before linking (duplicate ids store once).
 export async function POST(req: Request) {
-  await requireRole(['SUPER_ADMIN', 'CONTENT_ADMIN', 'INSTRUCTOR']);
+  await requireRole(['OWNER', 'EDITOR', 'INSTRUCTOR']);
   const b = await req.json();
   const sections: Record<string, unknown> = {};
   for (const k of LESSON_SECTIONS) if (b.sections?.[k] !== undefined) sections[k] = b.sections[k];

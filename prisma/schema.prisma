@@ -8,6 +8,10 @@
 // snapshots, FileLink/FileRevision, and stored Backup records. The
 // migrations in prisma/migrations/ are hand-written equivalents;
 // run `prisma migrate dev` to generate the authoritative migrations.
+// Stage 2 adds the OWNER / EDITOR / LEARNER role names (migrating the old
+// SUPER_ADMIN / CONTENT_ADMIN / STUDENT values) and the website-settings
+// columns on SiteSetting (primaryColor, accentColor, homepageTitle,
+// homepageText). See prisma/migrations/20261126000000_stage_2/.
 // Phase 1D adds NO schema change: no new models or columns were needed
 // for private-file enforcement, admin-data protection, in-page
 // confirmations, accessibility or the backup-restore fix — those are
@@ -16,7 +20,10 @@
 generator client { provider = "prisma-client-js" }
 datasource db { provider = "postgresql"; url = env("DATABASE_URL") }
 
-enum Role { SUPER_ADMIN CONTENT_ADMIN LEGAL_EDITOR INSTRUCTOR STUDENT }
+// Stage 2 — role names. OWNER was SUPER_ADMIN, EDITOR was CONTENT_ADMIN,
+// LEARNER was STUDENT (see prisma/migrations/20261126000000_stage_2/).
+// LEGAL_EDITOR and INSTRUCTOR keep their narrower scopes.
+enum Role { OWNER EDITOR LEGAL_EDITOR INSTRUCTOR LEARNER }
 enum PublishStatus { DRAFT PUBLISHED SCHEDULED ARCHIVED }
 enum VerificationStatus { UNREVIEWED IN_REVIEW VERIFIED OUTDATED }
 enum FileVisibility { PRIVATE PUBLIC }
@@ -39,6 +46,10 @@ model User {
   revisions    Revision[] @relation("RevisionAuthor")
 }
 
+// Stage 2: sign-in moved to Auth.js (next-auth v5, JWT sessions, see
+// src/auth.ts). This table is the legacy hand-rolled session store: it is
+// RETAINED so existing data is not deleted, but no new sessions are written
+// here. Do not delete it without a migration that preserves its rows.
 model Session {
   id        String   @id @default(cuid())
   tokenHash String   @unique // SHA-256 of the cookie token; never store the raw token
@@ -61,6 +72,12 @@ model SiteSetting {
   seoDescription String @default("")
   robotsTxt   String @default("User-agent: *\nAllow: /")
   theme       String @default("light") // light | dark | system
+  // Stage 2 — website settings editable from the Owner dashboard and
+  // applied to the public site on load (see src/lib/settings.ts).
+  primaryColor String @default("#1e3a5f") // hex colour, validated server-side
+  accentColor  String @default("#b45309") // hex colour, validated server-side
+  homepageTitle String @default("") // overrides the Home page title when set
+  homepageText  String @default("") // introductory text on the Home page
   defaultLocale String @default("en") // en | pa (Punjabi, Gurmukhi) — manual translations only
   updatedAt   DateTime @updatedAt
 }

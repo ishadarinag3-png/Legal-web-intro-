@@ -5,12 +5,12 @@ import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma
 // the file and any other links to it are untouched (safe unlinking).
 const ENTITIES = new Set(['lesson', 'judgment', 'procedure', 'template', 'page']);
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  await requireRole(['SUPER_ADMIN', 'CONTENT_ADMIN']);
+  await requireRole(['OWNER', 'EDITOR']);
   const { id } = await params;
   return NextResponse.json(await prisma.fileLink.findMany({ where: { fileId: id }, orderBy: { createdAt: 'asc' } }));
 }
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const u = await requireRole(['SUPER_ADMIN', 'CONTENT_ADMIN']);
+  const u = await requireRole(['OWNER', 'EDITOR']);
   const { id } = await params;
   const b = await req.json();
   if (!ENTITIES.has(String(b.entity)) || !b.entityId) return NextResponse.json({ error: 'entity must be lesson | judgment | procedure | template | page, with entityId.' }, { status: 400 });
@@ -21,7 +21,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   return NextResponse.json(link, { status: 201 });
 }
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const u = await requireRole(['SUPER_ADMIN', 'CONTENT_ADMIN']);
+  const u = await requireRole(['OWNER', 'EDITOR']);
   const { id } = await params;
   const q = new URL(req.url).searchParams;
   await prisma.fileLink.deleteMany({ where: { fileId: id, entity: String(q.get('entity') || ''), entityId: String(q.get('entityId') || '') } });

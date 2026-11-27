@@ -162,3 +162,26 @@ backup-restore statement, and troubleshooting.
 - Recover file bytes from a JSON backup (see §8).
 - Change code, database schema or hosting — those need a developer and a
   deployment (see `docs/INDEPENDENT_DEPLOYMENT.md`).
+
+## Stage 2 addendum (v1.5.0) — Owner Dashboard
+
+- **Sign-in is now Auth.js (next-auth v5).** The login form at
+  `/admin/login` signs in through Auth.js; passwords are still checked
+  with bcryptjs, TOTP is still a second step after the password, sessions
+  last 12 hours, and accounts lock for 15 minutes after 5 failed
+  sign-ins. `AUTH_SECRET` must be set in `.env`.
+- **Roles are now Owner / Editor / Learner** (old names SUPER_ADMIN,
+  CONTENT_ADMIN and STUDENT were migrated to these in place).
+  LEGAL_EDITOR and INSTRUCTOR are unchanged.
+- **Learners cannot open the dashboard.** A Learner who visits `/admin`
+  is sent back to the public home page, and admin API routes reject
+  Learners server-side.
+- **Website settings** (site name, logo, colours, homepage title/text)
+  are in `/admin/settings` (Owner only) and apply to the public site
+  after a refresh. Navigation is edited in `/admin/menus`.
+- **Users & roles** are in `/admin/users` (Owner only).
+- **Restore an earlier published version** (Owner only): in
+  `/admin/pages`, under Earlier versions, use *Restore as published*.
+  The current live version is snapshotted first, so the restore can be
+  undone. The older restore still restores to draft, not live.
+- Full Stage 2 walkthrough: `docs/OWNER_DASHBOARD.md`.

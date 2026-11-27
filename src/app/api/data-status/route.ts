@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma
 // counts per content type, enabled modules, recent data events (audit log),
 // and stored backups. Admin only.
 export async function GET() {
-  await requireRole(['SUPER_ADMIN', 'CONTENT_ADMIN']);
+  await requireRole(['OWNER', 'EDITOR']);
   const [pages, courses, lessons, judgments, procedures, templates, files, users, backups, modules, fileSize] = await Promise.all([
     prisma.page.count({ where: { deletedAt: null } }), prisma.course.count({ where: { deletedAt: null } }),
     prisma.lesson.count({ where: { deletedAt: null } }), prisma.judgment.count({ where: { deletedAt: null } }),

@@ -2,7 +2,9 @@
 
 Admin-controlled legal education platform for Indian junior advocates — practical litigation, court ministerial procedures, civil and criminal practice, drafting, evidence, examination-in-chief, cross-examination, courtroom advocacy, legal research and case-law analysis.
 
-**Phase 1D v1.4.0 — Verification and Release** (this repo): everything in Phase 1A/1B/1C, plus the Phase 1D hardening — private files enforced private on the server (no list or download link for a caller without an admin session), draft/trash/revision/user/audit data no longer returned without a valid admin session, unauthenticated search forced to public-only, all confirmation dialogs replaced with working in-page confirmations (this codebase contains no `window.confirm` / `window.alert` calls), keyboard-focus and contrast accessibility fixes, backup restore that re-establishes judgment links and recreates trashed lessons in place with their original IDs (repeat restore is idempotent), and a Deployment & Configuration section, exact backup-restore statement, completed administrator manual and troubleshooting in Settings & Data. Sessions are 12 hours with lockout after 5 failed sign-ins.
+**Stage 2 v1.5.0 — Owner Dashboard** (this repo): sign-in moved to the maintained Auth.js library (next-auth v5, JWT sessions, 12 hours, lockout after 5 failures, TOTP as a second step after the password check), roles renamed to Owner / Editor / Learner (old SUPER_ADMIN / CONTENT_ADMIN / STUDENT values migrated in place), website settings (site name, logo, colours, homepage title/text) editable in the dashboard and applied to the public site from the database, Users & roles page (Owner-only role assignment), and Owner-only restore of an earlier published page version. Full walkthrough: `docs/OWNER_DASHBOARD.md`.
+
+**Phase 1D v1.4.0 — Verification and Release**: everything in Phase 1A/1B/1C, plus the Phase 1D hardening — private files enforced private on the server (no list or download link for a caller without an admin session), draft/trash/revision/user/audit data no longer returned without a valid admin session, unauthenticated search forced to public-only, all confirmation dialogs replaced with working in-page confirmations (this codebase contains no `window.confirm` / `window.alert` calls), keyboard-focus and contrast accessibility fixes, backup restore that re-establishes judgment links and recreates trashed lessons in place with their original IDs (repeat restore is idempotent), and a Deployment & Configuration section, exact backup-restore statement, completed administrator manual and troubleshooting in Settings & Data. Sessions are 12 hours with lockout after 5 failed sign-ins.
 
 **Libraries start empty. No courses, case-law citations, statutes or legal content are fabricated.** Content is added manually by the administrator, in the dashboard, without editing source code.
 
@@ -10,23 +12,23 @@ Target repo for this code: `ishadarinag3-png/Legal-web-intro-` (branch `main`).
 
 ## Stack
 
-Next.js 15 (App Router) + React 19 + TypeScript + Tailwind CSS 3, PostgreSQL via Prisma 6, bcryptjs passwords, server-side sessions, TOTP MFA scaffolding (otplib).
+Next.js 15 (App Router) + React 19 + TypeScript + Tailwind CSS 3, PostgreSQL via Prisma 6, Auth.js (next-auth v5) sign-in with bcryptjs passwords and JWT sessions, TOTP MFA (otplib).
 
 ## Installation
 
 ```bash
-cp .env.example .env   # fill in DATABASE_URL and SESSION_SECRET — never commit .env
+cp .env.example .env   # fill in DATABASE_URL, SESSION_SECRET and AUTH_SECRET — never commit .env
 npm install
-npx prisma migrate dev   # applies the Phase 1A + 1B + 1C + 1D migrations (1D is a no-op marker — no schema change)
+npx prisma migrate dev   # applies the Phase 1A + 1B + 1C + 1D + Stage 2 migrations (1D is a no-op marker — no schema change; Stage 2 renames roles and adds website-settings columns, preserving existing data)
 npm run prisma:seed    # structural seed only: 1 site setting, 11 modules, 6 nav items, 1 Home page
 npm run dev            # http://localhost:3000
 ```
 
 ## First-installation setup (admin)
 
-1. Open `/admin/setup` — it creates the **one** Super Administrator.
+1. Open `/admin/setup` — it creates the **one** Owner account.
 2. Set a strong password (min 12 characters). There are **no default credentials**, and setup refuses to run again once any user exists.
-3. Sign in at `/admin/login`. Roles: Super Administrator, Content Administrator, Legal Editor, Course Instructor, Registered Student. Only Super Admin controls users, modules and backups.
+3. Sign in at `/admin/login`. Roles: Owner, Editor, Legal Editor, Instructor, Learner. Only the Owner assigns roles and changes website settings. A Learner cannot open the dashboard at all. Full walkthrough: `docs/OWNER_DASHBOARD.md`.
 4. MFA: in Settings, enrol TOTP via `POST /api/auth/mfa` (`enroll`, then `verify` with a code from an authenticator app). MFA is scaffolding — test it with an authenticator app before relying on it.
 
 ## Admin manual (summary)

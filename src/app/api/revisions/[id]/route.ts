@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma
 // same page/lesson/template (or against the current content when there
 // is no earlier revision), for the admin before/after view.
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  await requireRole(['SUPER_ADMIN', 'CONTENT_ADMIN', 'LEGAL_EDITOR']);
+  await requireRole(['OWNER', 'EDITOR', 'LEGAL_EDITOR']);
   const { id } = await params;
   const rev = await prisma.revision.findUnique({ where: { id } });
   if (!rev) return NextResponse.json({ error: 'Revision not found' }, { status: 404 });

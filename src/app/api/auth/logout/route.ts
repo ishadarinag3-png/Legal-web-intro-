@@ -1,1 +1,2 @@
-import { NextResponse } from 'next/server'; import { destroySession } from '@/lib/auth'; export async function POST(req: Request){ await destroySession(); return NextResponse.redirect(new URL('/admin/login', req.url)); }
+import { signOut } from '@/auth';
+export async function POST() { await signOut({ redirectTo: '/admin/login' }); }

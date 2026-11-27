@@ -7,7 +7,7 @@ import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma
 // Phase 1C: CourseModule now has a status, so module-level privacy is
 // enforced here too — visible modules are PUBLISHED modules only.
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  await requireRole(['SUPER_ADMIN', 'CONTENT_ADMIN', 'LEGAL_EDITOR', 'INSTRUCTOR']);
+  await requireRole(['OWNER', 'EDITOR', 'LEGAL_EDITOR', 'INSTRUCTOR']);
   const { id } = await params;
   const course = await prisma.course.findUnique({ where: { id } });
   if (!course || course.deletedAt) return NextResponse.json({ error: 'Course not found' }, { status: 404 });

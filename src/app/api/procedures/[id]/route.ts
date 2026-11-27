@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma
 // PATCH updates a procedure and replaces its supporting-judgment links
 // (deduplicated). Pass judgmentIds to set the links; omit it to leave them.
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  await requireRole(['SUPER_ADMIN', 'CONTENT_ADMIN']);
+  await requireRole(['OWNER', 'EDITOR']);
   const { id } = await params;
   const b = await req.json();
   const p = await prisma.procedure.findUnique({ where: { id } });

@@ -14,12 +14,12 @@ async function buildPayload() {
   return { exportedAt: new Date().toISOString(), version: BACKUP_VERSION, pages, courses, judgments, procedures, templates, files, nav, modules, settings, lessonJudgments, procedureJudgments, draftJudgments, fileLinks };
 }
 export async function GET() {
-  await requireRole(['SUPER_ADMIN']);
+  await requireRole(['OWNER']);
   const rows = await prisma.backup.findMany({ orderBy: { createdAt: 'desc' }, select: { id: true, name: true, version: true, recordCount: true, sizeBytes: true, createdAt: true } });
   return NextResponse.json(rows);
 }
 export async function POST(req: Request) {
-  const u = await requireRole(['SUPER_ADMIN']);
+  const u = await requireRole(['OWNER']);
   const b = await req.json().catch(() => ({}));
   const payload = await buildPayload();
   const recordCount = payload.pages.length + payload.courses.length + payload.judgments.length + payload.procedures.length + payload.templates.length + payload.files.length;

@@ -7,7 +7,7 @@ import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma
 // exist with matching IDs; a trashed record is restored in place with
 // its original ID; an existing live record is skipped, never overwritten.
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const u = await requireRole(['SUPER_ADMIN']);
+  const u = await requireRole(['OWNER']);
   const { id } = await params;
   const b = await req.json().catch(() => ({}));
   if (b.confirm !== 'RESTORE') return NextResponse.json({ error: 'Restore requires { "confirm": "RESTORE" }. This is a partial restore — see the backup notes before confirming.' }, { status: 400 });
