@@ -10,6 +10,7 @@ uploads/
 .DS_Store
 coverage/
 .prisma/
+/src/generated/prisma
 backups/
 *.db
 *.sqlite

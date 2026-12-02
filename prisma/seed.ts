@@ -1,6 +1,6 @@
 // Structural seed ONLY — no courses, judgments, citations or legal content.
 // Run: npm run prisma:seed
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '../src/generated/prisma/client';
 const prisma = new PrismaClient();
 const MODULES = [
   ['courses', 'Courses', '/courses'],

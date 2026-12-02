@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import type { Role } from '@prisma/client';
+import type { Role } from '@/generated/prisma/client';
 import { requireRole } from '@/lib/auth';
 import { roleChangeError } from '@/lib/roles';
 import { audit } from '@/lib/audit';
