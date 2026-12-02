@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma'; import { requireRole, currentUser } from '@/lib/auth'; import { LESSON_SECTIONS } from '@/lib/modules'; import { dedupeIds } from '@/lib/links';
+import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma'; import { requireRole, currentUser } from '@/lib/auth'; import { LESSON_SECTIONS } from '@/lib/modules'; import { dedupeIds } from '@/lib/links'; import type { Prisma } from '@/generated/prisma/client';
 import { withApi } from '@/lib/api';
 // GET lists lessons with their linked judgment ids. ?chapterId= filters.
 // Phase 1D — this endpoint used to return ALL lessons, drafts included,
@@ -21,7 +21,7 @@ export const GET = withApi(async(req: Request)  =>{
 export const POST = withApi(async(req: Request)  =>{
   await requireRole(['OWNER', 'EDITOR', 'INSTRUCTOR']);
   const b = await req.json();
-  const sections: Record<string, unknown> = {};
+  const sections: Record<string, Prisma.InputJsonValue> = {};
   for (const k of LESSON_SECTIONS) if (b.sections?.[k] !== undefined) sections[k] = b.sections[k];
   const l = await prisma.lesson.create({ data: { chapterId: b.chapterId, slug: b.slug, title: b.title, sections, ...(b.scheduledAt ? { scheduledAt: new Date(b.scheduledAt) } : {}) } });
   const judgmentIds = dedupeIds((b.judgmentIds ?? []) as string[]);
