@@ -20,16 +20,51 @@
 generator client {
   provider = "prisma-client"
 }
-datasource db { provider = "postgresql"; url = env("DATABASE_URL") }
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
 
 // Stage 2 — role names. OWNER was SUPER_ADMIN, EDITOR was CONTENT_ADMIN,
 // LEARNER was STUDENT (see prisma/migrations/20261126000000_stage_2/).
 // LEGAL_EDITOR and INSTRUCTOR keep their narrower scopes.
-enum Role { OWNER EDITOR LEGAL_EDITOR INSTRUCTOR LEARNER }
-enum PublishStatus { DRAFT PUBLISHED SCHEDULED ARCHIVED }
-enum VerificationStatus { UNREVIEWED IN_REVIEW VERIFIED OUTDATED }
-enum FileVisibility { PRIVATE PUBLIC }
-enum BlockType { HEADING PARAGRAPH IMAGE PDF TABLE VIDEO LINK BUTTON COLLAPSIBLE CARD CITATION FAQ }
+enum Role {
+  OWNER
+  EDITOR
+  LEGAL_EDITOR
+  INSTRUCTOR
+  LEARNER
+}
+enum PublishStatus {
+  DRAFT
+  PUBLISHED
+  SCHEDULED
+  ARCHIVED
+}
+enum VerificationStatus {
+  UNREVIEWED
+  IN_REVIEW
+  VERIFIED
+  OUTDATED
+}
+enum FileVisibility {
+  PRIVATE
+  PUBLIC
+}
+enum BlockType {
+  HEADING
+  PARAGRAPH
+  IMAGE
+  PDF
+  TABLE
+  VIDEO
+  LINK
+  BUTTON
+  COLLAPSIBLE
+  CARD
+  CITATION
+  FAQ
+}
 
 model User {
   id           String   @id @default(cuid())
