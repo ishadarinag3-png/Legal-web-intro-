@@ -1,3 +1,4 @@
+import { isSafeStorageKey } from '@/lib/files';
 // Phase 1C — validated JSON import (pure functions, no database).
 // An import file is the shape produced by GET /api/export (and by
 // POST /api/backups): { version, pages, courses, judgments, procedures,
@@ -50,6 +51,9 @@ export function validateImportFile(data: unknown): { ok: boolean; errors: Import
   const procedures = checkRecords('procedures', d.procedures, ['title', 'category'], errors);
   const templates = checkRecords('templates', d.templates, ['title', 'category'], errors);
   const files = checkRecords('files', d.files, ['originalName', 'storageKey'], errors);
+  files.forEach((f, index) => {
+    if (!isSafeStorageKey(f.storageKey)) errors.push({ collection: 'files', index, problem: `Invalid storageKey: ${String(f.storageKey)}.` });
+  });
   summary.pages = pages.length; summary.courses = courses.length; summary.judgments = judgments.length;
   summary.procedures = procedures.length; summary.templates = templates.length; summary.files = files.length;
   // Duplicate ids/slugs inside the file itself are also an error.

@@ -15,6 +15,15 @@ export default async function Users() {
     <div>
       <h1 className="text-2xl font-bold">Users &amp; roles</h1>
       <p className="text-sm mt-1">Only the Owner can assign roles. New accounts are created by the Owner; there is no public sign-up. Roles: Owner (full control), Editor (content), Legal Editor (narrow editing), Instructor, Learner (reads published content only, no dashboard).</p>
+      <form method="post" action="/api/users" className="card mt-2">
+        <h2 className="font-bold">Create account</h2>
+        <p className="text-sm">Only the Owner can create accounts. New accounts sign in at /admin/login; enrol MFA in Security settings.</p>
+        <label className="text-sm">Email <input name="email" type="email" required /></label>
+        <label className="text-sm">Name <input name="name" /></label>
+        <label className="text-sm">Password (min 12 characters) <input name="password" type="password" required /></label>
+        <label className="text-sm">Role <select name="role">{ASSIGNABLE_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}</select></label>
+        <button>Create account</button>
+      </form>
       {users.map((u) => (
         <div key={u.id} className="card mt-2">
           <p>{u.email} {u.name ? `· ${u.name}` : ''} · {u.role} · MFA {u.totpEnabled ? 'on' : 'off'}</p>

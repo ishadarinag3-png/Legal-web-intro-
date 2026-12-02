@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma'; import { requireRole } from '@/lib/auth'; import { dedupeIds } from '@/lib/links';
+import { withApi } from '@/lib/api';
 // PATCH edits a drafting template: the previous version is snapshotted into
 // Revision first, then the version number increments — so editing a v1
 // template creates v2 with a v1 history entry. Judgment links are replaced
 // (deduplicated) when judgmentIds is passed.
-export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const PATCH = withApi(async(req: Request, { params }: { params: Promise<{ id: string }> })  =>{
   const u = await requireRole(['OWNER', 'EDITOR']);
   const { id } = await params;
   const b = await req.json();
@@ -20,4 +21,4 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (judgmentIds.length > 0) await prisma.draftJudgment.createMany({ data: judgmentIds.map((judgmentId) => ({ draftId: id, judgmentId: String(judgmentId) })), skipDuplicates: true });
   }
   return NextResponse.json(updated);
-}
+});

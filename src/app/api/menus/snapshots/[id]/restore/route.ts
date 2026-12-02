@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma'; import { requireRole } from '@/lib/auth'; import { audit } from '@/lib/audit';
+import { withApi } from '@/lib/api';
 // Phase 1C — restore a previous menu arrangement from a snapshot.
 // The current menu is snapshotted first, so restoring is itself reversible.
 // Items are recreated in two passes (parents first, then parent links),
 // because the snapshot's old ids no longer exist after the menu is cleared.
-export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const POST = withApi(async(_req: Request, { params }: { params: Promise<{ id: string }> })  =>{
   const u = await requireRole(['OWNER', 'EDITOR']);
   const { id } = await params;
   const snap = await prisma.navSnapshot.findUnique({ where: { id } });
@@ -26,4 +27,4 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   });
   await audit(u.id, 'menu.restore', 'NavSnapshot', id);
   return NextResponse.json({ ok: true, restoredItems: items.length });
-}
+});

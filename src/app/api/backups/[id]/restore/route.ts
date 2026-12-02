@@ -1,4 +1,5 @@
-import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma'; import { requireRole } from '@/lib/auth'; import { audit } from '@/lib/audit'; import { BACKUP_RESTORE_LIMITS, classifyRestore } from '@/lib/backup';
+import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma'; import { requireRole } from '@/lib/auth'; import { audit } from '@/lib/audit'; import { BACKUP_RESTORE_LIMITS, classifyRestore } from '@/lib/backup'; import { isSafeStorageKey } from '@/lib/files';
+import { withApi } from '@/lib/api';
 // Phase 1C — typed-confirmation restore from a stored JSON backup.
 // POST { confirm: "RESTORE" } — any other value is refused, so a restore
 // can never happen by accident. This restore is PARTIAL (see
@@ -6,7 +7,7 @@ import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma
 // come back unattached; links are re-established only where both ends
 // exist with matching IDs; a trashed record is restored in place with
 // its original ID; an existing live record is skipped, never overwritten.
-export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const POST = withApi(async(req: Request, { params }: { params: Promise<{ id: string }> })  =>{
   const u = await requireRole(['OWNER']);
   const { id } = await params;
   const b = await req.json().catch(() => ({}));
@@ -59,10 +60,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     async function restoreTreeLevel<T extends { id: string }>(incoming: T[], model: 'courseModule' | 'chapter' | 'lesson', createData: (rec: T) => Record<string, unknown>) {
       const ids = incoming.map((x) => x.id).filter(Boolean);
       if (!ids.length) return;
-      const existing = await (prisma as any)[model].findMany({ where: { id: { in: ids } }, select: { id: true, deletedAt: true } });
-      const { toCreate, toRestore, toSkip } = classifyRestore(new Set(existing.map((x: any) => x.id)), new Set(existing.filter((x: any) => x.deletedAt).map((x: any) => x.id)), ids);
+      // Only Lesson has a deletedAt column (soft delete). CourseModule and
+      // Chapter have no deletedAt in prisma/schema.prisma — selecting it
+      // crashes Prisma at runtime ("Unknown argument deletedAt"), hidden
+      // from tsc by the (prisma as any) cast.
+      const isLesson = model === 'lesson';
+      const existing = await (prisma as any)[model].findMany({ where: { id: { in: ids } }, select: isLesson ? { id: true, deletedAt: true } : { id: true } });
+      const { toCreate, toRestore, toSkip } = classifyRestore(new Set(existing.map((x: any) => x.id)), new Set(isLesson ? existing.filter((x: any) => x.deletedAt).map((x: any) => x.id) : []), ids);
       outcome.skippedExisting += toSkip.length; outcome.treeRestored += toRestore.length;
-      for (const rid of toRestore) await (prisma as any)[model].update({ where: { id: rid }, data: { deletedAt: null } });
+      if (isLesson) for (const rid of toRestore) await (prisma as any)[model].update({ where: { id: rid }, data: { deletedAt: null } });
       for (const rec of incoming.filter((x) => toCreate.includes(x.id))) {
         try { await (prisma as any)[model].create({ data: { id: rec.id, ...createData(rec) } }); outcome.treeCreated += 1; outcome.created += 1; }
         catch { outcome.skippedExisting += 1; }
@@ -81,6 +87,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const have = new Set(existingF.map((x) => x.id));
     for (const f of p.files as any[]) {
       if (!f.id || have.has(String(f.id))) { outcome.skippedExisting += 1; continue; }
+      // Skip records whose key could escape uploads/; the restore summary
+      // counts them as skipped (and notes them) so the skip is visible, not silent.
+      if (!isSafeStorageKey(f.storageKey)) { outcome.skippedExisting += 1; outcome.notes.push(`Skipped file record ${String(f.id)}: unsafe storageKey.`); continue; }
       await prisma.fileAsset.create({ data: { id: String(f.id), filename: String(f.filename || f.originalName), originalName: String(f.originalName), mimeType: String(f.mimeType || 'application/octet-stream'), sizeBytes: Number(f.sizeBytes || 0), storageKey: String(f.storageKey), visibility: 'PRIVATE', status: 'DRAFT' } });
       outcome.unattachedFiles += 1; outcome.created += 1;
     }
@@ -113,4 +122,4 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
   await audit(u.id, 'backup.restore', 'Backup', id, { ...outcome, linksRestored });
   return NextResponse.json({ ok: true, partialRestore: true, ...outcome, linksRestored });
-}
+});

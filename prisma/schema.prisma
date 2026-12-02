@@ -34,8 +34,8 @@ model User {
   email        String   @unique
   name         String?
   passwordHash String
-  role         Role     @default(STUDENT)
-  totpSecret   String?  // TOTP MFA, encrypted at rest in production; null = not enrolled
+  role         Role     @default(LEARNER)
+  totpSecret   String?  // TOTP MFA secret, AES-256-GCM encrypted with TOTP_ENCRYPTION_KEY (see src/lib/totp.ts); null = not enrolled
   totpEnabled  Boolean  @default(false)
   failedAttempts Int    @default(0) // consecutive failed sign-ins; 5 locks the account (see src/lib/auth.ts)
   lockedUntil  DateTime?

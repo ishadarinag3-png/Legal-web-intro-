@@ -1,3 +1,5 @@
+import { randomUUID } from 'crypto';
+import path from 'path';
 // File validation by CONTENT, not extension alone.
 // Allowed: PDF (%PDF magic), DOCX/ZIP (PK), TXT/MD (UTF-8 text), JPG/PNG/WebP (magic bytes).
 // Size limit is configurable via MAX_UPLOAD_MB (default 25 MB).
@@ -40,4 +42,45 @@ export function publicFileView<T extends FileAccessRow>(row: T, isAdmin: boolean
   if (!canListFile(row.visibility, isAdmin)) return null;
   const { storageKey: _storageKey, ...rest } = row;
   return { ...rest, downloadUrl: canDownloadFile(row.visibility, isAdmin) ? fileDownloadUrl(row.id) : null };
+}
+
+// Storage keys are server-generated UUIDs. Client-supplied filenames are
+// never used as storage keys and never joined into a disk path.
+export function newStorageKey(): string {
+  return randomUUID();
+}
+
+// The uploads directory, resolved once so containment can be checked.
+export function uploadsDir(): string {
+  return path.resolve(process.cwd(), 'uploads');
+}
+
+// True when `key` is a safe storage key: a plain filename with no
+// separator, no parent traversal and no NUL. Used to validate keys that
+// arrive from import files and backup restores (uploads/replace generate
+// their own keys and never need this check).
+export function isSafeStorageKey(key: unknown): boolean {
+  if (typeof key !== 'string' || key.length === 0 || key.length > 255) return false;
+  if (key.includes('/') || key.includes('\\') || key.includes('\0') || key.includes('..')) return false;
+  return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(key);
+}
+
+// Resolve a storage key inside uploads/ and refuse anything that escapes
+// it. Returns the absolute path, or null when the key is unsafe.
+export function resolveStoragePath(storageKey: string): string | null {
+  if (!isSafeStorageKey(storageKey)) return null;
+  const resolved = path.resolve(uploadsDir(), storageKey);
+  if (resolved !== uploadsDir() && !resolved.startsWith(uploadsDir() + path.sep)) return null;
+  return resolved;
+}
+
+// A download filename that is safe to put in Content-Disposition: no
+// control characters, quotes, backslashes or path separators; ASCII
+// fallback plus RFC 5987 UTF-8 encoding so non-ASCII names survive.
+export function safeDownloadFilename(originalName: string): { ascii: string; encoded: string } {
+  const ascii = (originalName || 'download')
+    .replace(/[\x00-\x1f\x7f"\\\/]/g, '_')
+    .replace(/\.+/g, '.')
+    .slice(0, 100) || 'download';
+  return { ascii, encoded: encodeURIComponent(originalName).replace(/['()]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase()) };
 }

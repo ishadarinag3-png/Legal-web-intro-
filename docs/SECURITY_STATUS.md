@@ -53,8 +53,12 @@ status report, not a guarantee — see “What was NOT verified”.
   to `/admin/login`; security headers (`X-Content-Type-Options:
   nosniff`, `X-Frame-Options: DENY`) in `src/middleware.ts`.
 - **TOTP MFA:** enrol/verify via `otplib` (`/api/auth/mfa`); a TOTP
-  secret is only honoured after a verified code. **Untested with a
-  real authenticator app — do not rely on it until tested.**
+  secret is only honoured after a verified code. Secrets are stored
+  AES-256-GCM-encrypted with `TOTP_ENCRYPTION_KEY` (see
+  `src/lib/totp.ts`; the key is listed in `.env.example` alongside
+  `AUTH_SECRET` and must be rotated like it if exposed).
+  **Untested with a real authenticator app — do not rely on it until
+  tested.**
 - **Uploads:** content-checked by magic bytes (PDF/DOCX/TXT/MD/
   JPG/PNG/WebP only), 25 MB default limit, private by default.
 - **Backups:** stored backups are admin-only; restore requires the
@@ -120,7 +124,7 @@ status report, not a guarantee — see “What was NOT verified”.
 ## If a credential is ever exposed
 
 Rotate it immediately (database password, `SESSION_SECRET`,
-`CRON_SECRET`, S3 keys); invalidate all sessions (delete `Session`
+`AUTH_SECRET`, `TOTP_ENCRYPTION_KEY`, `CRON_SECRET`, S3 keys); invalidate all sessions (delete `Session`
 rows); do not just delete the file from the repo — Git history keeps
 it. No credential has been found in this repository's history as
 reviewed in this build, but this code's history on GitHub should be

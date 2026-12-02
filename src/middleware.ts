@@ -1,6 +1,10 @@
-import { auth } from '@/auth';
+import NextAuth from 'next-auth';
+import { authConfig } from './auth.config';
 import { NextResponse } from 'next/server';
 import { canAccessDashboard } from '@/lib/roles';
+
+// Edge-safe: authConfig contains no Prisma / bcryptjs / otplib imports.
+const { auth } = NextAuth(authConfig);
 
 // Stage 2 — Auth.js middleware. Defence in depth: /admin is also guarded
 // by the admin layout (currentUser). The middleware:

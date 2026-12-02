@@ -23,6 +23,8 @@ import { authenticator } from 'otplib';
 import { prisma } from '@/lib/prisma';
 import { SESSION_TTL_MS, MAX_FAILED_ATTEMPTS, LOCKOUT_MS, isLockedOut, shouldLock, verifyPassword } from '@/lib/auth';
 import { normalizeRole } from '@/lib/roles';
+import { authConfig } from './auth.config';
+import { decryptTotpSecret } from './lib/totp';
 
 // Auth.js rethrows these from authorize() to the sign-in caller, so the
 // login form can show a useful message without leaking which check failed
@@ -35,10 +37,7 @@ class AccountLocked extends CredentialsSignin {
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  trustHost: true,
-  session: { strategy: 'jwt', maxAge: SESSION_TTL_MS / 1000 }, // 12 hours
-  jwt: { maxAge: SESSION_TTL_MS / 1000 },
-  pages: { signIn: '/admin/login' },
+  ...authConfig,
   providers: [
     Credentials({
       name: 'Email and password',
@@ -48,7 +47,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         totp: { label: 'TOTP code (if MFA enabled)', type: 'text' },
       },
       async authorize(credentials) {
-        const email = String(credentials?.email || '');
+        const email = String(credentials?.email || '').trim().toLowerCase();
         const password = String(credentials?.password || '');
         const totp = String(credentials?.totp || '');
         const u = await prisma.user.findUnique({ where: { email } });
@@ -64,30 +63,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           throw new InvalidCredentials('Invalid credentials');
         }
         // Second step, after the password check: TOTP when enrolled.
+        // The stored secret is AES-256-GCM encrypted (see src/lib/totp.ts);
+        // a decryption failure is treated as an invalid TOTP, never a raw
+        // crypto error.
         if (u.totpEnabled) {
-          if (!u.totpSecret || !authenticator.check(totp, u.totpSecret)) throw new InvalidCredentials('TOTP code required / invalid');
+          let totpOk = false;
+          if (u.totpSecret) { try { totpOk = authenticator.check(totp, decryptTotpSecret(u.totpSecret)); } catch { totpOk = false; } }
+          if (!totpOk) throw new InvalidCredentials('TOTP code required / invalid');
         }
         await prisma.user.update({ where: { id: u.id }, data: { failedAttempts: 0, lockedUntil: null } });
         return { id: u.id, email: u.email, name: u.name ?? undefined, role: normalizeRole(u.role) };
       },
     }),
   ],
-  callbacks: {
-    async jwt({ token, user }) {
-      if (user) {
-        (token as Record<string, unknown>).role = (user as { role?: string }).role;
-        token.sub = user.id;
-      }
-      return token;
-    },
-    async session({ session, token }) {
-      if (session.user) {
-        (session.user as { id?: string }).id = token.sub ?? '';
-        (session.user as { role?: string }).role = typeof (token as Record<string, unknown>).role === 'string' ? ((token as Record<string, unknown>).role as string) : undefined;
-      }
-      return session;
-    },
-  },
 });
 
 // Re-exported for the login form: Auth.js throws these on failed sign-in.

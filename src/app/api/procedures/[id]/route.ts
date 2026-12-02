@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma'; import { requireRole } from '@/lib/auth'; import { dedupeIds } from '@/lib/links';
+import { withApi } from '@/lib/api';
 // PATCH updates a procedure and replaces its supporting-judgment links
 // (deduplicated). Pass judgmentIds to set the links; omit it to leave them.
-export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const PATCH = withApi(async(req: Request, { params }: { params: Promise<{ id: string }> })  =>{
   await requireRole(['OWNER', 'EDITOR']);
   const { id } = await params;
   const b = await req.json();
@@ -18,4 +19,4 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (judgmentIds.length > 0) await prisma.procedureJudgment.createMany({ data: judgmentIds.map((judgmentId) => ({ procedureId: id, judgmentId: String(judgmentId) })), skipDuplicates: true });
   }
   return NextResponse.json(updated);
-}
+});

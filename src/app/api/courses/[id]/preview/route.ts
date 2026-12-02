@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma'; import { requireRole } from '@/lib/auth'; import { dedupeIds } from '@/lib/links';
+import { withApi } from '@/lib/api';
 // Phase 1B — true student-view course preview (admin only).
 // Returns the course as a student would see it, with a DRAFT watermark in
 // the admin UI: draft lessons are included (that is what the preview is
@@ -6,7 +7,7 @@ import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma
 // only counted (privateModules / privateChapters), never shown.
 // Phase 1C: CourseModule now has a status, so module-level privacy is
 // enforced here too — visible modules are PUBLISHED modules only.
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const GET = withApi(async(_req: Request, { params }: { params: Promise<{ id: string }> })  =>{
   await requireRole(['OWNER', 'EDITOR', 'LEGAL_EDITOR', 'INSTRUCTOR']);
   const { id } = await params;
   const course = await prisma.course.findUnique({ where: { id } });
@@ -30,4 +31,4 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     privateModules: modules.length - visibleModules.length,
     privateChapters: allChapters.length - visibleChapters.length,
   });
-}
+});

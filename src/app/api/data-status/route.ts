@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma'; import { requireRole } from '@/lib/auth'; import { BACKUP_VERSION } from '@/lib/backup';
+import { withApi } from '@/lib/api';
 // Phase 1C — live data status for Settings & Data: app version, storage,
 // counts per content type, enabled modules, recent data events (audit log),
 // and stored backups. Admin only.
-export async function GET() {
+export const GET = withApi(async()  =>{
   await requireRole(['OWNER', 'EDITOR']);
   const [pages, courses, lessons, judgments, procedures, templates, files, users, backups, modules, fileSize] = await Promise.all([
     prisma.page.count({ where: { deletedAt: null } }), prisma.course.count({ where: { deletedAt: null } }),
@@ -20,4 +21,4 @@ export async function GET() {
     modules: modules.map((m) => ({ key: m.key, displayName: m.displayName, enabled: m.enabled, visible: m.visible, version: m.version })),
     backups, recentEvents,
   });
-}
+});

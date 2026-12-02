@@ -1,2 +1,3 @@
 import { signOut } from '@/auth';
-export async function POST() { await signOut({ redirectTo: '/admin/login' }); }
+import { withApi } from '@/lib/api';
+export const POST = withApi(async()  =>{ await signOut({ redirectTo: '/admin/login' }); });

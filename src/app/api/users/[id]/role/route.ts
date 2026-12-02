@@ -4,12 +4,13 @@ import type { Role } from '@prisma/client';
 import { requireRole } from '@/lib/auth';
 import { roleChangeError } from '@/lib/roles';
 import { audit } from '@/lib/audit';
+import { withApi } from '@/lib/api';
 
 // Role assignment — Stage 2. Owner-only, enforced server-side. Accepts
 // JSON { role } or a form post from /admin/users (which redirects back).
 // Refuses: non-Owners, invalid roles, changing your own role, and
 // demoting the last Owner.
-export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const POST = withApi(async(req: Request, { params }: { params: Promise<{ id: string }> })  =>{
   const actor = await requireRole(['OWNER']);
   const { id } = await params;
   const contentType = req.headers.get('content-type') || '';
@@ -30,4 +31,4 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   await audit(actor.id, 'user.role', 'User', id, { from: target.role, to: newRole });
   if (!contentType.includes('application/json')) return NextResponse.redirect(new URL('/admin/users', req.url));
   return NextResponse.json({ id: updated.id, email: updated.email, role: updated.role });
-}
+});

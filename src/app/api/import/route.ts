@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma'; import { requireRole } from '@/lib/auth'; import { audit } from '@/lib/audit'; import { validateImportFile, splitDuplicates } from '@/lib/importer';
+import { withApi } from '@/lib/api';
 // Phase 1C — validated JSON import with preview and all-or-nothing rollback.
 // POST { data, preview?: true } — with preview:true nothing is written,
 // the response is the validation result and a summary of what would import.
@@ -7,7 +8,7 @@ import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma
 // same file as an invalid one is NOT imported). Valid records are created
 // as DRAFT; records whose id/slug already exists are skipped as duplicates
 // and nothing already in the database is overwritten.
-export async function POST(req: Request) {
+export const POST = withApi(async(req: Request)  =>{
   const u = await requireRole(['OWNER', 'EDITOR']);
   const b = await req.json().catch(() => null);
   const data = b?.data ?? b;
@@ -48,4 +49,4 @@ export async function POST(req: Request) {
   created.files = files.fresh.length; skipped.files = files.duplicates.length;
   await audit(u.id, 'import.run', 'Import', undefined, { created, skipped });
   return NextResponse.json({ ok: true, created, skipped, note: 'Imported records are DRAFT. File entries are metadata only — no file bytes were imported.' });
-}
+});

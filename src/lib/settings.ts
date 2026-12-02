@@ -1,4 +1,5 @@
 // Website settings — Stage 2 (v1.5.0). Pure functions; no database access.
+import { isSafeUrl } from '@/lib/urls';
 // The public site reads the SiteSetting row from the database on every
 // request (see src/app/layout.tsx and src/app/page.tsx), so a settings
 // change saved in the dashboard is visible on the public site after a
@@ -39,7 +40,7 @@ export function resolveSettings(s: SiteSettingsInput | null | undefined): Resolv
   return {
     siteName: s?.siteName?.trim() ? s.siteName.trim() : DEFAULT_SITE_NAME,
     description: s?.description ?? '',
-    logoUrl: s?.logoUrl?.trim() ? s.logoUrl.trim() : null,
+    logoUrl: isSafeUrl(s?.logoUrl) ? (s!.logoUrl as string).trim() : null,
     theme: s?.theme ?? 'light',
     primaryColor: isValidHexColor(s?.primaryColor) ? (s!.primaryColor as string).trim() : DEFAULT_PRIMARY_COLOR,
     accentColor: isValidHexColor(s?.accentColor) ? (s!.accentColor as string).trim() : DEFAULT_ACCENT_COLOR,

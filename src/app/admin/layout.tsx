@@ -28,7 +28,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <Link href="/admin/settings">Settings</Link>
         <Link href="/admin/trash">Trash</Link>
         {isOwner && <Link href="/admin/users">Users</Link>}
-        <span className="ml-auto">{u.email} ({u.role})</span>
+        <form method="post" action="/api/auth/logout" className="ml-auto">
+          <span>{u.email} ({u.role})</span>
+          <button type="submit">Sign out</button>
+        </form>
       </nav>
       {children}
     </div>

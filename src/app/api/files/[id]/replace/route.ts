@@ -1,4 +1,5 @@
-import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma'; import { requireRole } from '@/lib/auth'; import { audit } from '@/lib/audit'; import { validateUpload } from '@/lib/files'; import { writeFile, mkdir } from 'fs/promises'; import { createHash } from 'crypto'; import path from 'path';
+import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma'; import { requireRole } from '@/lib/auth'; import { audit } from '@/lib/audit'; import { validateUpload, sniffMime, newStorageKey } from '@/lib/files'; import { writeFile, mkdir } from 'fs/promises'; import { createHash } from 'crypto'; import path from 'path';
+import { withApi } from '@/lib/api';
 // Phase 1C — replace a file while preserving revision history.
 // POST multipart { file }: validates the new file by content, writes a
 // FileRevision for the OLD storageKey/size first, then updates the
@@ -6,7 +7,7 @@ import { NextResponse } from 'next/server'; import { prisma } from '@/lib/prisma
 // keeps working. (Chunked uploads: finish the chunked upload first, then
 // call this endpoint with the assembled file — the revision is recorded
 // here, in the single place that changes a file's bytes.)
-export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const POST = withApi(async(req: Request, { params }: { params: Promise<{ id: string }> })  =>{
   const u = await requireRole(['OWNER', 'EDITOR']);
   const { id } = await params;
   const old = await prisma.fileAsset.findUnique({ where: { id } });
@@ -20,9 +21,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   await prisma.fileRevision.create({ data: { fileId: id, storageKey: old.storageKey, sizeBytes: old.sizeBytes, sha256: old.sha256, note: 'Replaced by a newer upload' } });
   const dir = path.join(process.cwd(), 'uploads');
   await mkdir(dir, { recursive: true });
-  const name = `${Date.now()}-${file.name}`;
+  const sniffed = sniffMime(buf, file.type);
+  const name = newStorageKey();
   await writeFile(path.join(dir, name), buf);
-  const updated = await prisma.fileAsset.update({ where: { id }, data: { filename: name, originalName: file.name, mimeType: file.type, sizeBytes: buf.length, storageKey: name, sha256: createHash('sha256').update(buf).digest('hex') } });
+  const updated = await prisma.fileAsset.update({ where: { id }, data: { filename: name, originalName: file.name, mimeType: sniffed as string, sizeBytes: buf.length, storageKey: name, sha256: createHash('sha256').update(buf).digest('hex') } });
   await audit(u.id, 'file.replace', 'FileAsset', id, { oldSize: old.sizeBytes, newSize: buf.length });
   return NextResponse.json(updated);
-}
+});
