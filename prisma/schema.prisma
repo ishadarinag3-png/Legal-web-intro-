@@ -17,7 +17,9 @@
 // confirmations, accessibility or the backup-restore fix — those are
 // route/component/library changes. The Phase 1D migration file is
 // therefore a no-op marker (see prisma/migrations/20261125000000_phase_1d/).
-generator client { provider = "prisma-client-js" }
+generator client {
+  provider = "prisma-client"
+}
 datasource db { provider = "postgresql"; url = env("DATABASE_URL") }
 
 // Stage 2 — role names. OWNER was SUPER_ADMIN, EDITOR was CONTENT_ADMIN,
